@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name             Better Web — Bazoš.cz (JS)
 // @namespace        https://github.com/Chipi-Chapa-Corp/better-web
-// @version          1.1.0
+// @version          1.2.0
 // @description      Interactive enhancements, full-res photos, adaptive gallery, dropdowns, and layout/theme toggles for Bazoš.cz
 // @match            *://*.bazos.cz/*
 // @match            *://bazos.cz/*
@@ -115,10 +115,23 @@
     });
   };
 
+  const getCookie = (name) => {
+    const m = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`));
+    return m ? decodeURIComponent(m[1]) : null;
+  };
+
+  const setPref = (name, value) => {
+    document.cookie = `${name}=${encodeURIComponent(value)}; domain=.bazos.cz; path=/; max-age=31536000; SameSite=Lax`;
+    localStorage.setItem(name, value);
+  };
+
+  const getPref = (name) => getCookie(name) || localStorage.getItem(name);
+
   const initTheme = () => {
-    const saved = localStorage.getItem('bw_bazos_theme');
+    const saved = getPref('bw_bazos_theme');
     if (saved === 'dark' || saved === 'light') {
       document.documentElement.setAttribute('data-bw-theme', saved);
+      if (!getCookie('bw_bazos_theme')) setPref('bw_bazos_theme', saved);
     }
   };
 
@@ -168,7 +181,7 @@
     themeBtn.addEventListener('click', () => {
       const next = isDarkActive() ? 'light' : 'dark';
       document.documentElement.setAttribute('data-bw-theme', next);
-      localStorage.setItem('bw_bazos_theme', next);
+      setPref('bw_bazos_theme', next);
       renderThemeIcon();
     });
 
@@ -431,7 +444,7 @@
     const rows = [...document.querySelectorAll('.maincontent > .inzeraty.inzeratyflex')];
     if (!main || !rows.length || document.querySelector('.popisdetail')) return false;
 
-    const savedLayout = localStorage.getItem('bw_bazos_layout') || 'grid';
+    const savedLayout = getPref('bw_bazos_layout') || 'grid';
     const headingText =
       document.querySelector('.drobky .nadpiskategorie')?.textContent.trim() ||
       document.title.split('|')[0].trim();
@@ -502,7 +515,7 @@
       feed.setAttribute('data-layout', mode);
       gridBtn.setAttribute('aria-pressed', String(mode === 'grid'));
       rowsBtn.setAttribute('aria-pressed', String(mode === 'rows'));
-      localStorage.setItem('bw_bazos_layout', mode);
+      setPref('bw_bazos_layout', mode);
     };
     gridBtn.addEventListener('click', () => setLayout('grid'));
     rowsBtn.addEventListener('click', () => setLayout('rows'));

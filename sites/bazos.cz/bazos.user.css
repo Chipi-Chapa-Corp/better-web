@@ -2,7 +2,7 @@
 ==UserCSS==
 @name             Better Web — Bazoš.cz (CSS)
 @namespace        https://github.com/Chipi-Chapa-Corp/better-web
-@version          1.1.0
+@version          1.2.0
 @description      Modern borderless photo-forward redesign for Bazoš.cz
 @match            *://*.bazos.cz/*
 @match            *://bazos.cz/*
@@ -1449,6 +1449,7 @@ a:hover {
   justify-content: center;
 }
 
+#overlay[style*="inline"],
 #overlay[style*="block"] {
   display: flex !important;
 }
