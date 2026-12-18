@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name             Better Web — Bazoš.cz (JS)
 // @namespace        https://github.com/Chipi-Chapa-Corp/better-web
-// @version          1.2.0
-// @description      Interactive enhancements, full-res photos, adaptive gallery, dropdowns, and layout/theme toggles for Bazoš.cz
+// @version          2.0.0
+// @description      Reimagined Bazoš.cz: Side-Peek inspector, Floating Command Island, hover photo scrub, seen memory, and cross-subdomain dark/light sync
 // @match            *://*.bazos.cz/*
 // @match            *://bazos.cz/*
 // @run-at           document-end
@@ -20,6 +20,7 @@
     pin: '<svg class="bw-ico bw-ico-sm" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>',
     cash: '<svg class="bw-ico bw-ico-sm" viewBox="0 0 24 24"><rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg>',
     chevDown: '<svg class="bw-ico bw-ico-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>',
+    chevUp: '<svg class="bw-ico bw-ico-sm" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></svg>',
     chevLeft: '<svg class="bw-ico" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>',
     chevRight: '<svg class="bw-ico" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>',
     bell: '<svg class="bw-ico bw-ico-sm" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
@@ -33,6 +34,7 @@
     calendar: '<svg class="bw-ico bw-ico-sm" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>',
     eye: '<svg class="bw-ico bw-ico-sm" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>',
     close: '<svg class="bw-ico bw-ico-sm" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>',
+    external: '<svg class="bw-ico bw-ico-sm" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" x2="21" y1="14" y2="3"/></svg>',
     sun: '<svg class="bw-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>',
     moon: '<svg class="bw-ico" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>',
     rss: '<svg class="bw-ico bw-ico-sm" viewBox="0 0 24 24"><path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1"/></svg>',
@@ -72,16 +74,41 @@
   };
 
   const fullResUrl = (thumbUrl) => thumbUrl.replace(/\/img\/(\d+)t\//, '/img/$1/');
+  const adIdFromHref = (href) => (href.match(/\/inzerat\/(\d+)\//) || [])[1] || href;
+
+  const getCookie = (name) => {
+    const m = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`));
+    return m ? decodeURIComponent(m[1]) : null;
+  };
+
+  const setPref = (name, value) => {
+    document.cookie = `${name}=${encodeURIComponent(value)}; domain=.bazos.cz; path=/; max-age=31536000; SameSite=Lax`;
+    localStorage.setItem(name, value);
+  };
+
+  const getPref = (name) => getCookie(name) || localStorage.getItem(name);
+
+  const loadSeenSet = () => {
+    try {
+      return new Set(JSON.parse(localStorage.getItem('bw_bazos_seen') || '[]'));
+    } catch {
+      return new Set();
+    }
+  };
+
+  const seenSet = loadSeenSet();
+  const markSeen = (id) => {
+    if (!id || seenSet.has(id)) return;
+    seenSet.add(id);
+    const trimmed = [...seenSet].slice(-400);
+    localStorage.setItem('bw_bazos_seen', JSON.stringify(trimmed));
+  };
 
   const clearSuggestions = (target) => {
     const q = document.getElementById('vysledek');
     const psc = document.getElementById('vysledekpsc');
-    if (q && (!target || (!q.contains(target) && target.id !== 'hledat'))) {
-      q.innerHTML = '';
-    }
-    if (psc && (!target || (!psc.contains(target) && target.id !== 'hlokalita'))) {
-      psc.innerHTML = '';
-    }
+    if (q && (!target || (!q.contains(target) && target.id !== 'hledat'))) q.innerHTML = '';
+    if (psc && (!target || (!psc.contains(target) && target.id !== 'hlokalita'))) psc.innerHTML = '';
   };
 
   const closeAllMenus = (e) => {
@@ -91,16 +118,11 @@
   };
 
   document.addEventListener('click', closeAllMenus);
-
   document.addEventListener('click', (e) => {
     const psc = document.getElementById('vysledekpsc');
-    if (psc && psc.contains(e.target)) {
-      setTimeout(() => { psc.innerHTML = ''; }, 0);
-    }
+    if (psc && psc.contains(e.target)) setTimeout(() => { psc.innerHTML = ''; }, 0);
     const q = document.getElementById('vysledek');
-    if (q && q.contains(e.target)) {
-      setTimeout(() => { q.innerHTML = ''; }, 0);
-    }
+    if (q && q.contains(e.target)) setTimeout(() => { q.innerHTML = ''; }, 0);
   });
 
   const wireDropdown = (trigger, menu) => {
@@ -114,18 +136,6 @@
       trigger.setAttribute('aria-expanded', String(willOpen));
     });
   };
-
-  const getCookie = (name) => {
-    const m = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`));
-    return m ? decodeURIComponent(m[1]) : null;
-  };
-
-  const setPref = (name, value) => {
-    document.cookie = `${name}=${encodeURIComponent(value)}; domain=.bazos.cz; path=/; max-age=31536000; SameSite=Lax`;
-    localStorage.setItem(name, value);
-  };
-
-  const getPref = (name) => getCookie(name) || localStorage.getItem(name);
 
   const initTheme = () => {
     const saved = getPref('bw_bazos_theme');
@@ -159,10 +169,10 @@
         a.innerHTML = `${ICONS.heart}<span>Oblíbené</span>`;
       } else if (href.includes('moje-inzeraty')) {
         a.className = 'bw-nav-btn';
-        a.innerHTML = `${ICONS.user}<span>Moje inzeráty</span>`;
+        a.innerHTML = `${ICONS.user}<span>Moje</span>`;
       } else if (href.includes('pridat-inzerat')) {
         a.className = 'bw-cta';
-        a.innerHTML = `${ICONS.plus}<span>Přidat inzerát</span>`;
+        a.innerHTML = `${ICONS.plus}<span>Přidat</span>`;
       }
     });
 
@@ -172,12 +182,10 @@
       title: 'Přepnout motiv',
       'aria-label': 'Přepnout motiv',
     });
-
     const renderThemeIcon = () => {
       themeBtn.innerHTML = isDarkActive() ? ICONS.sun : ICONS.moon;
     };
     renderThemeIcon();
-
     themeBtn.addEventListener('click', () => {
       const next = isDarkActive() ? 'light' : 'dark';
       document.documentElement.setAttribute('data-bw-theme', next);
@@ -190,7 +198,7 @@
     else nav.append(themeBtn);
   };
 
-  const enhanceSearchBar = () => {
+  const enhanceCommandIsland = () => {
     const form = document.getElementById('formt');
     const rubriky = form && form.querySelector('.rubriky');
     if (!form || !rubriky) return;
@@ -223,25 +231,25 @@
         if (q && document.activeElement !== searchInput) q.innerHTML = '';
       }, 180);
     });
-    if (minInput) minInput.placeholder = 'Od Kč';
+    if (minInput) minInput.placeholder = 'Od';
     if (maxInput) maxInput.placeholder = 'Do Kč';
 
-    const grid = el('div', { class: 'bw-search' });
+    form.classList.add('bw-island-form');
 
-    const qField = el('div', { class: 'bw-field' }, [svg(ICONS.search), searchWrap || searchInput]);
-    grid.append(qField);
+    const island = el('div', { class: 'bw-island' });
+    island.append(el('div', { class: 'bw-island-q' }, [svg(ICONS.search), searchWrap || searchInput]));
 
     select.style.display = 'none';
     const currentOpt = select.options[select.selectedIndex];
-    const ddLabel = el('span', { class: 'bw-dd-label', text: currentOpt ? currentOpt.textContent : 'Rubrika' });
-    const ddTrigger = el('button', { type: 'button', class: 'bw-dd-trigger' }, [
+    const ddLabel = el('span', { text: currentOpt ? currentOpt.textContent : 'Rubrika' });
+    const ddTrigger = el('button', { type: 'button', class: 'bw-island-pill' }, [
       svg(ICONS.grid),
       ddLabel,
       svg(ICONS.chevDown),
     ]);
-    const ddMenu = el('div', { class: 'bw-dd-menu', hidden: '' });
+    const ddMenu = el('div', { class: 'bw-dd-menu up', hidden: '' });
     [...select.options].forEach((opt) => {
-      const item = el('button', {
+      ddMenu.append(el('button', {
         type: 'button',
         class: opt.selected ? 'selected' : '',
         text: opt.textContent,
@@ -251,65 +259,58 @@
           closeAllMenus();
           form.submit();
         },
-      });
-      ddMenu.append(item);
+      }));
     });
     wireDropdown(ddTrigger, ddMenu);
-    grid.append(el('div', { class: 'bw-dd-wrap' }, [select, ddTrigger, ddMenu]));
+    island.append(el('div', { class: 'bw-dd-wrap' }, [select, ddTrigger, ddMenu]));
 
-    const locField = el('div', { class: 'bw-field', style: 'padding-right: 6px;' }, [
-      svg(ICONS.pin),
-      locWrap || locInput,
-    ]);
+    const locField = el('div', { class: 'bw-island-loc' }, [svg(ICONS.pin), locWrap || locInput]);
     if (radiusInput) {
       radiusInput.removeAttribute('style');
       locField.append(el('span', { class: 'bw-radius-wrap' }, [
         document.createTextNode('+'),
         radiusInput,
-        document.createTextNode(' km'),
+        document.createTextNode('km'),
       ]));
     }
-    grid.append(locField);
+    island.append(locField);
 
     if (minInput && maxInput) {
-      const priceField = el('div', { class: 'bw-field' }, [
+      island.append(el('div', { class: 'bw-island-price' }, [
         svg(ICONS.cash),
-        el('div', { class: 'bw-price-pair' }, [
-          minInput,
-          el('span', { class: 'bw-price-sep', text: '–' }),
-          maxInput,
-        ]),
-      ]);
-      grid.append(priceField);
+        minInput,
+        el('span', { text: '–' }),
+        maxInput,
+      ]));
     }
 
-    const submitBtn = el('button', { type: 'submit', class: 'bw-search-submit' }, [
-      svg(ICONS.search),
-      el('span', { text: 'Hledat' }),
-    ]);
-    grid.append(submitBtn);
+    island.append(el('button', {
+      type: 'submit',
+      class: 'bw-island-go',
+      'aria-label': 'Hledat',
+      html: ICONS.chevRight,
+    }));
 
     rubriky.textContent = '';
-    rubriky.append(grid);
+    rubriky.append(island);
     hiddenInputs.forEach((h) => rubriky.append(h));
   };
 
   const enhanceSubcategories = () => {
     const links = [...document.querySelectorAll('.menuleft .barvaleva a')];
     const flexmain = document.querySelector('.flexmain');
-    if (!links.length || !flexmain) return;
+    if (!links.length || !flexmain) return null;
 
     const currentPath = location.pathname;
     const isRoot = currentPath === '/' || currentPath === '' || currentPath.startsWith('/search.php');
     const row = el('div', { class: 'bw-subcats-row' });
     const scroll = el('div', { class: 'bw-subcats-scroll' });
 
-    const allPill = el('a', {
+    scroll.append(el('a', {
       href: '/',
       class: `bw-pill${isRoot ? ' active' : ''}`,
       text: 'Vše',
-    });
-    scroll.append(allPill);
+    }));
 
     const visibleCount = 7;
     const overflow = [];
@@ -319,10 +320,7 @@
       const slug = href.replace(/^\/|\/$/g, '');
       const active = href !== '/' && currentPath === href;
       if (i < visibleCount || active) {
-        const pill = el('a', {
-          href,
-          class: `bw-pill${active ? ' active' : ''}`,
-        });
+        const pill = el('a', { href, class: `bw-pill${active ? ' active' : ''}` });
         if (SUBCAT_ICONS[slug]) pill.append(svg(SUBCAT_ICONS[slug]));
         pill.append(el('span', { text: link.textContent.trim() }));
         scroll.append(pill);
@@ -350,6 +348,7 @@
     }
 
     flexmain.parentElement.insertBefore(row, flexmain);
+    return row;
   };
 
   const formatShortDate = (raw) => {
@@ -358,11 +357,334 @@
     return `${m[1]}. ${m[2]}.`;
   };
 
+  const createLightbox = () => {
+    let list = [];
+    let idx = 0;
+    const counter = el('span');
+    const img = el('img', { alt: '' });
+    const thumbs = el('div', { class: 'bw-lb-thumbs' });
+
+    const set = (next) => {
+      if (!list.length) return;
+      idx = (next + list.length) % list.length;
+      img.src = list[idx];
+      counter.textContent = `${idx + 1} / ${list.length}`;
+      [...thumbs.children].forEach((t, i) => t.classList.toggle('active', i === idx));
+    };
+
+    const lb = el('div', { class: 'bw-lightbox', hidden: '' }, [
+      el('div', { class: 'bw-lb-top' }, [
+        counter,
+        el('button', {
+          type: 'button',
+          class: 'bw-lb-close',
+          onclick: () => { lb.hidden = true; },
+        }, [svg(ICONS.close), el('span', { text: 'Zavřít' })]),
+      ]),
+      el('div', { class: 'bw-lb-stage' }, [
+        el('button', { type: 'button', class: 'bw-gal-arrow prev', html: ICONS.chevLeft, onclick: () => set(idx - 1) }),
+        img,
+        el('button', { type: 'button', class: 'bw-gal-arrow next', html: ICONS.chevRight, onclick: () => set(idx + 1) }),
+      ]),
+      thumbs,
+    ]);
+    document.body.append(lb);
+
+    document.addEventListener('keydown', (e) => {
+      if (lb.hidden) return;
+      if (e.key === 'Escape') lb.hidden = true;
+      else if (e.key === 'ArrowLeft') set(idx - 1);
+      else if (e.key === 'ArrowRight') set(idx + 1);
+    });
+
+    return {
+      isOpen: () => !lb.hidden,
+      open: (photos, start = 0) => {
+        list = photos;
+        thumbs.textContent = '';
+        list.forEach((src, i) => {
+          thumbs.append(el('img', { src, alt: `${i + 1}`, onclick: () => set(i) }));
+        });
+        set(start);
+        lb.hidden = false;
+      },
+    };
+  };
+
+  const lightbox = createLightbox();
+
+  const detailCache = new Map();
+  const fetchAdDetail = async (url) => {
+    if (detailCache.has(url)) return detailCache.get(url);
+    const res = await fetch(url, { credentials: 'same-origin' });
+    const html = await res.text();
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+
+    const photos = [];
+    doc.querySelectorAll('.carousel-cell-image').forEach((im) => {
+      const u = im.getAttribute('data-flickity-lazyload') || im.getAttribute('src');
+      if (u && !photos.includes(u)) photos.push(u);
+    });
+    if (!photos.length) {
+      doc.querySelectorAll('.obrazekflithumb').forEach((im) => {
+        const u = im.getAttribute('src');
+        if (u) {
+          const full = fullResUrl(u);
+          if (!photos.includes(full)) photos.push(full);
+        }
+      });
+    }
+
+    const popis = doc.querySelector('.popisdetail');
+    const leftTable = doc.querySelector('.listadvlevo');
+    const sellerEl = leftTable && leftTable.querySelector('.paction');
+    const mapLink = leftTable && leftTable.querySelector('a[href*="maps"]');
+    const cityLink = leftTable && leftTable.querySelector('a[href*="/inzeraty/"]');
+    const telEl = leftTable && leftTable.querySelector('.teldetail');
+    const telOnclick = telEl ? telEl.getAttribute('onclick') || '' : '';
+    const telMatch = telOnclick.match(/odeslatrequest\('([^']+)','([^']+)'/);
+
+    const data = {
+      photos,
+      descriptionHtml: popis ? popis.innerHTML : '',
+      seller: sellerEl ? sellerEl.textContent.trim() : '',
+      location: [mapLink ? mapLink.textContent.trim() : '', cityLink ? cityLink.textContent.trim() : ''].filter(Boolean).join(' '),
+      mapHref: mapLink ? mapLink.href : '',
+      telLabel: telEl ? telEl.textContent.trim() : '',
+      telEndpoint: telMatch ? telMatch[1] : '',
+      telParams: telMatch ? telMatch[2] : '',
+    };
+    detailCache.set(url, data);
+    return data;
+  };
+
+  const createSidePeek = () => {
+    let items = [];
+    let curIdx = -1;
+    let photos = [];
+    let photoIdx = 0;
+
+    const img = el('img', { alt: '' });
+    const counter = el('span', { class: 'bw-gal-counter' });
+    const prevPhotoBtn = el('button', { type: 'button', class: 'bw-gal-arrow prev', html: ICONS.chevLeft });
+    const nextPhotoBtn = el('button', { type: 'button', class: 'bw-gal-arrow next', html: ICONS.chevRight });
+    const photoWrap = el('div', { class: 'bw-peek-photo' }, [img, prevPhotoBtn, nextPhotoBtn, counter]);
+
+    const priceEl = el('div', { class: 'bw-peek-price' });
+    const titleEl = el('h2', { class: 'bw-peek-title' });
+    const metaEl = el('div', { class: 'bw-peek-meta' });
+    const proseEl = el('div', { class: 'bw-peek-prose' });
+
+    const phoneBtn = el('button', { type: 'button', class: 'bw-btn-primary' });
+    const mapBtn = el('a', { class: 'bw-mini-btn', target: '_blank', rel: 'noopener' }, [svg(ICONS.map), el('span', { text: 'Mapa' })]);
+    const openBtn = el('a', { class: 'bw-mini-btn' }, [svg(ICONS.external), el('span', { text: 'Celý inzerát' })]);
+    const mailBtn = el('a', { class: 'bw-mini-btn' }, [svg(ICONS.mail), el('span', { text: 'E-mail' })]);
+    const extTopBtn = el('a', { class: 'bw-peek-btn', title: 'Otevřít celou stránku', html: ICONS.external });
+
+    const renderPhoto = () => {
+      if (!photos.length) {
+        photoWrap.hidden = true;
+        return;
+      }
+      photoWrap.hidden = false;
+      img.src = photos[photoIdx];
+      counter.textContent = `${photoIdx + 1} / ${photos.length}`;
+      const multi = photos.length > 1;
+      prevPhotoBtn.hidden = !multi;
+      nextPhotoBtn.hidden = !multi;
+    };
+
+    prevPhotoBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      photoIdx = (photoIdx + photos.length - 1) % photos.length;
+      renderPhoto();
+    });
+    nextPhotoBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      photoIdx = (photoIdx + 1) % photos.length;
+      renderPhoto();
+    });
+    photoWrap.addEventListener('click', () => {
+      if (photos.length) lightbox.open(photos, photoIdx);
+    });
+
+    const close = () => {
+      document.documentElement.classList.remove('bw-peek-open');
+      items.forEach((it) => it.card.classList.remove('bw-active-peek'));
+      curIdx = -1;
+    };
+
+    const openIndex = async (idx) => {
+      if (!items.length) return;
+      curIdx = (idx + items.length) % items.length;
+      const item = items[curIdx];
+      markSeen(item.id);
+      item.card.classList.add('bw-seen');
+      if (!item.card.querySelector('.bw-seen-tag')) {
+        const photoBox = item.card.querySelector('.bw-card-photo');
+        if (photoBox) photoBox.append(el('span', { class: 'bw-seen-tag', text: 'Viděno' }));
+      }
+      items.forEach((it, i) => it.card.classList.toggle('bw-active-peek', i === curIdx));
+      document.documentElement.classList.add('bw-peek-open');
+
+      photos = item.thumbFull ? [item.thumbFull] : [];
+      photoIdx = 0;
+      renderPhoto();
+
+      priceEl.textContent = item.price;
+      titleEl.textContent = item.title;
+      metaEl.textContent = '';
+      if (item.city) metaEl.append(el('span', {}, [svg(ICONS.pin), el('span', { text: item.city })]));
+      if (item.date) metaEl.append(el('span', {}, [svg(ICONS.calendar), el('span', { text: item.date })]));
+      proseEl.textContent = item.excerpt;
+
+      openBtn.href = item.href;
+      mailBtn.href = `${item.href}#overlaymail`;
+      extTopBtn.href = item.href;
+      mapBtn.href = `https://mapy.cz/zakladni?q=${encodeURIComponent(item.city)}`;
+      phoneBtn.innerHTML = `${ICONS.phone}<span>Zobrazit telefon</span>`;
+      phoneBtn.onclick = () => { location.href = item.href; };
+
+      const reqIdx = curIdx;
+      try {
+        const full = await fetchAdDetail(item.href);
+        if (reqIdx !== curIdx) return;
+        if (full.photos.length) {
+          photos = full.photos;
+          photoIdx = 0;
+          renderPhoto();
+        }
+        if (full.descriptionHtml) proseEl.innerHTML = full.descriptionHtml;
+        metaEl.textContent = '';
+        if (full.location || item.city) {
+          metaEl.append(el('span', {}, [svg(ICONS.pin), el('span', { text: full.location || item.city })]));
+        }
+        if (full.seller) metaEl.append(el('span', {}, [svg(ICONS.user), el('span', { text: full.seller })]));
+        if (full.mapHref) mapBtn.href = full.mapHref;
+
+        if (full.telEndpoint && full.telParams) {
+          phoneBtn.innerHTML = `${ICONS.phone}<span>${full.telLabel || 'Zobrazit telefon'}</span>`;
+          phoneBtn.onclick = async () => {
+            phoneBtn.innerHTML = `${ICONS.phone}<span>Načítám…</span>`;
+            try {
+              const r = await fetch(full.telEndpoint, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: full.telParams,
+              });
+              const raw = await r.text();
+              if (/<input|<form/i.test(raw)) {
+                location.href = item.href;
+                return;
+              }
+              const txt = raw.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+              phoneBtn.innerHTML = `${ICONS.phone}<span>${txt || 'Otevřít inzerát'}</span>`;
+            } catch {
+              location.href = item.href;
+            }
+          };
+        }
+      } catch {
+        proseEl.textContent = item.excerpt;
+      }
+    };
+
+    const sheet = el('aside', { class: 'bw-peek' }, [
+      el('div', { class: 'bw-peek-top' }, [
+        el('div', { class: 'bw-peek-group' }, [
+          el('button', { type: 'button', class: 'bw-peek-btn', title: 'Předchozí (↑)', html: ICONS.chevUp, onclick: () => openIndex(curIdx - 1) }),
+          el('button', { type: 'button', class: 'bw-peek-btn', title: 'Další (↓)', html: ICONS.chevDown, onclick: () => openIndex(curIdx + 1) }),
+        ]),
+        el('div', { class: 'bw-peek-group' }, [
+          extTopBtn,
+          el('button', { type: 'button', class: 'bw-peek-btn', title: 'Zavřít (Esc)', html: ICONS.close, onclick: close }),
+        ]),
+      ]),
+      el('div', { class: 'bw-peek-body' }, [photoWrap, priceEl, titleEl, metaEl, proseEl]),
+      el('div', { class: 'bw-peek-foot' }, [
+        phoneBtn,
+        el('div', { class: 'bw-action-strip three' }, [mailBtn, mapBtn, openBtn]),
+      ]),
+    ]);
+    document.body.append(sheet);
+
+    document.addEventListener('keydown', (e) => {
+      if (lightbox.isOpen() || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) return;
+      if (!document.documentElement.classList.contains('bw-peek-open')) return;
+      if (e.key === 'Escape') close();
+      else if (e.key === 'ArrowDown') { e.preventDefault(); openIndex(curIdx + 1); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); openIndex(curIdx - 1); }
+      else if (e.key === 'ArrowRight' && photos.length > 1) { photoIdx = (photoIdx + 1) % photos.length; renderPhoto(); }
+      else if (e.key === 'ArrowLeft' && photos.length > 1) { photoIdx = (photoIdx + photos.length - 1) % photos.length; renderPhoto(); }
+    });
+
+    return {
+      register: (item) => {
+        const index = items.push(item) - 1;
+        return () => openIndex(index);
+      },
+    };
+  };
+
+  const sidePeek = createSidePeek();
+
+  const wirePhotoScrub = (photoLink, img, fullFirst) => {
+    if (!/\/img\/1\//.test(fullFirst)) return;
+    const candidates = [
+      fullFirst,
+      fullFirst.replace('/img/1/', '/img/2/'),
+      fullFirst.replace('/img/1/', '/img/3/'),
+    ];
+    const verified = [fullFirst];
+    let probed = false;
+
+    const bars = el('div', { class: 'bw-scrub-bars', hidden: '' });
+    photoLink.prepend(bars);
+
+    const syncBars = (activeIdx = 0) => {
+      bars.hidden = verified.length < 2;
+      if (bars.hidden) return;
+      bars.style.gridTemplateColumns = `repeat(${verified.length}, 1fr)`;
+      while (bars.children.length < verified.length) bars.append(el('span'));
+      [...bars.children].forEach((b, i) => b.classList.toggle('on', i === activeIdx));
+    };
+
+    const probeExtras = () => {
+      if (probed) return;
+      probed = true;
+      candidates.slice(1).forEach((u) => {
+        const test = new Image();
+        test.onload = () => {
+          if (test.naturalWidth > 40 && !verified.includes(u)) {
+            verified.push(u);
+            syncBars(0);
+          }
+        };
+        test.src = u;
+      });
+    };
+
+    photoLink.addEventListener('mouseenter', probeExtras, { once: true });
+    photoLink.addEventListener('mousemove', (e) => {
+      if (verified.length < 2) return;
+      const r = photoLink.getBoundingClientRect();
+      const idx = Math.floor(Math.max(0, Math.min(0.999, (e.clientX - r.left) / r.width)) * verified.length);
+      if (img.src !== verified[idx]) img.src = verified[idx];
+      syncBars(idx);
+    });
+    photoLink.addEventListener('mouseleave', () => {
+      if (img.src !== fullFirst) img.src = fullFirst;
+      syncBars(0);
+    });
+  };
+
   const buildCardFromRow = (row) => {
     const titleLink = row.querySelector('.nadpis a, .inzeratynadpis > span a');
     if (!titleLink) return null;
 
-    const href = titleLink.getAttribute('href') || '#';
+    const href = titleLink.href;
+    const id = adIdFromHref(href);
     const titleText = titleLink.textContent.trim();
     const imgEl = row.querySelector('img.obrazek');
     const popisEl = row.querySelector('.popis');
@@ -374,42 +696,40 @@
     const rawPrice = cenaEl ? cenaEl.textContent.replace(/\s+/g, ' ').trim() : '';
     const isMutedPrice = /v textu|dohodou|nabídněte|zdarma/i.test(rawPrice);
     const displayPrice = /^v textu$/i.test(rawPrice) ? 'Cena v textu' : rawPrice;
-
     const city = lokEl ? (lokEl.innerHTML.split(/<br\s*\/?>/i)[0] || '').replace(/<[^>]+>/g, '').trim() : '';
     const shortDate = dateEl ? formatShortDate(dateEl.textContent) : '';
     const excerpt = popisEl ? popisEl.textContent.replace(/\s+/g, ' ').trim() : '';
 
     const photoLink = el('a', { href, class: 'bw-card-photo' });
-    if (imgEl && imgEl.src) {
+    let thumbFull = '';
+    if (imgEl && imgEl.getAttribute('src')) {
       const origSrc = imgEl.getAttribute('src');
-      const hiImg = el('img', {
-        src: fullResUrl(origSrc),
-        alt: titleText,
-        loading: 'lazy',
-      });
+      thumbFull = fullResUrl(origSrc);
+      const hiImg = el('img', { src: thumbFull, alt: titleText, loading: 'lazy' });
       hiImg.addEventListener('error', () => {
         if (hiImg.src !== origSrc) hiImg.src = origSrc;
       }, { once: true });
       photoLink.append(hiImg);
+      wirePhotoScrub(photoLink, hiImg, thumbFull);
     } else {
       photoLink.append(el('div', { class: 'bw-card-noimg', html: ICONS.image }));
     }
 
-    const card = el('article', { class: 'bw-card' }, [photoLink]);
+    const isSeen = seenSet.has(id);
+    if (isSeen) photoLink.append(el('span', { class: 'bw-seen-tag', text: 'Viděno' }));
 
-    const body = el('div', { class: 'bw-card-body' }, [
+    const card = el('article', { class: `bw-card${isSeen ? ' bw-seen' : ''}`, 'data-id': id }, [photoLink]);
+
+    const titleAnchor = el('a', { href, class: 'bw-card-title', text: titleText });
+    card.append(el('div', { class: 'bw-card-body' }, [
       el('div', { class: `bw-card-price${isMutedPrice ? ' muted' : ''}`, text: displayPrice }),
-      el('a', { href, class: 'bw-card-title', text: titleText }),
+      titleAnchor,
       el('div', { class: 'bw-card-excerpt', text: excerpt }),
       el('div', { class: 'bw-card-foot' }, [
-        el('span', { class: 'bw-card-loc' }, [
-          svg(ICONS.pin),
-          el('span', { text: city }),
-        ]),
+        el('span', { class: 'bw-card-loc' }, [svg(ICONS.pin), el('span', { text: city })]),
         el('span', { class: 'bw-card-right', text: shortDate }),
       ]),
-    ]);
-    card.append(body);
+    ]));
 
     if (akceSpans.length) {
       const menuBtn = el('button', {
@@ -420,7 +740,7 @@
       });
       const menu = el('div', { class: 'bw-dd-menu right', hidden: '' });
       akceSpans.forEach((span) => {
-        const opt = el('button', {
+        menu.append(el('button', {
           type: 'button',
           text: span.textContent.trim(),
           onclick: (e) => {
@@ -428,12 +748,32 @@
             closeAllMenus();
             span.click();
           },
-        });
-        menu.append(opt);
+        }));
       });
       wireDropdown(menuBtn, menu);
-      const hiddenHost = el('div', { hidden: '' }, akceSpans);
-      card.append(hiddenHost, el('div', { class: 'bw-dd-wrap bw-card-menu-wrap' }, [menuBtn, menu]));
+      card.append(el('div', { hidden: '' }, akceSpans), el('div', { class: 'bw-dd-wrap bw-card-menu-wrap' }, [menuBtn, menu]));
+    }
+
+    const sameOrigin = new URL(href, location.href).origin === location.origin;
+    if (sameOrigin) {
+      const openPeek = sidePeek.register({
+        id,
+        href,
+        title: titleText,
+        price: displayPrice,
+        city,
+        date: shortDate,
+        excerpt,
+        thumbFull,
+        card,
+      });
+      const onCardClick = (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+        if (e.target.closest('.bw-card-menu-wrap')) return;
+        e.preventDefault();
+        openPeek();
+      };
+      card.addEventListener('click', onCardClick);
     }
 
     return card;
@@ -454,16 +794,31 @@
     );
     if (alertBtnNative) alertBtnNative.style.display = 'none';
 
-    const toolbar = el('div', { class: 'bw-toolbar' }, [
-      el('h1', { class: 'bw-h1', text: headingText }),
+    const heroStrip = el('div', { class: 'bw-hero-strip' }, [
+      el('div', { class: 'bw-cat-heading' }, [el('h1', { class: 'bw-h1', text: headingText })]),
     ]);
 
     const tools = el('div', { class: 'bw-tools' });
+    const feed = el('div', { class: 'bw-feed', 'data-layout': savedLayout });
+
+    let hideSeen = false;
+    const onlyNewBtn = el('button', {
+      type: 'button',
+      class: 'bw-chip-btn',
+      onclick: () => {
+        hideSeen = !hideSeen;
+        onlyNewBtn.classList.toggle('on', hideSeen);
+        feed.querySelectorAll('.bw-card').forEach((c) => {
+          c.hidden = hideSeen && c.classList.contains('bw-seen') && !c.classList.contains('bw-active-peek');
+        });
+      },
+    }, [svg(ICONS.eye), el('span', { text: 'Jen nové' })]);
+    tools.append(onlyNewBtn);
 
     if (alertBtnNative) {
       tools.append(el('button', {
         type: 'button',
-        class: 'bw-tool-btn',
+        class: 'bw-chip-btn',
         onclick: () => alertBtnNative.click(),
       }, [svg(ICONS.bell), el('span', { text: 'Hlídat' })]));
     }
@@ -473,10 +828,9 @@
     if (form && orderInput) {
       const sortLabels = { '': 'Nejnovější', '0': 'Nejnovější', '1': 'Nejlevnější', '3': 'Nejzobrazovanější' };
       const curOrder = new URLSearchParams(location.search).get('order') || orderInput.value || '';
-      const sortText = el('span', { text: sortLabels[curOrder] || 'Nejnovější' });
-      const sortBtn = el('button', { type: 'button', class: 'bw-tool-btn' }, [
+      const sortBtn = el('button', { type: 'button', class: 'bw-chip-btn' }, [
         svg(ICONS.sort),
-        sortText,
+        el('span', { text: sortLabels[curOrder] || 'Nejnovější' }),
         svg(ICONS.chevDown),
       ]);
       const sortMenu = el('div', { class: 'bw-dd-menu right', hidden: '' });
@@ -499,18 +853,8 @@
       tools.append(el('div', { class: 'bw-dd-wrap' }, [sortBtn, sortMenu]));
     }
 
-    const feed = el('div', { class: 'bw-feed', 'data-layout': savedLayout });
-
-    const gridBtn = el('button', {
-      type: 'button',
-      'aria-pressed': String(savedLayout === 'grid'),
-    }, [svg(ICONS.grid), el('span', { text: 'Mřížka' })]);
-
-    const rowsBtn = el('button', {
-      type: 'button',
-      'aria-pressed': String(savedLayout === 'rows'),
-    }, [svg(ICONS.rows), el('span', { text: 'Řádky' })]);
-
+    const gridBtn = el('button', { type: 'button', 'aria-pressed': String(savedLayout === 'grid') }, [svg(ICONS.grid), el('span', { text: 'Mřížka' })]);
+    const rowsBtn = el('button', { type: 'button', 'aria-pressed': String(savedLayout === 'rows') }, [svg(ICONS.rows), el('span', { text: 'Řádky' })]);
     const setLayout = (mode) => {
       feed.setAttribute('data-layout', mode);
       gridBtn.setAttribute('aria-pressed', String(mode === 'grid'));
@@ -519,11 +863,14 @@
     };
     gridBtn.addEventListener('click', () => setLayout('grid'));
     rowsBtn.addEventListener('click', () => setLayout('rows'));
-
     tools.append(el('div', { class: 'bw-layout-seg', role: 'group', 'aria-label': 'Zobrazení' }, [gridBtn, rowsBtn]));
-    toolbar.append(tools);
 
-    rows[0].parentElement.insertBefore(toolbar, rows[0]);
+    heroStrip.append(tools);
+
+    const subcats = document.querySelector('.bw-subcats-row');
+    if (subcats) subcats.parentElement.insertBefore(heroStrip, subcats);
+    else rows[0].parentElement.insertBefore(heroStrip, rows[0]);
+
     rows[0].parentElement.insertBefore(feed, rows[0]);
 
     rows.forEach((row) => {
@@ -539,6 +886,8 @@
     const popis = document.querySelector('.popisdetail');
     const main = document.querySelector('.maincontent');
     if (!popis || !main) return false;
+
+    markSeen(adIdFromHref(location.pathname));
 
     const rawPhotos = [];
     document.querySelectorAll('.carousel-cell-image').forEach((img) => {
@@ -568,9 +917,7 @@
     const telSpan = leftTable && leftTable.querySelector('.teldetail');
     const mapLink = leftTable && leftTable.querySelector('a[href*="maps"]');
     const cityLink = leftTable && leftTable.querySelector('a[href*="/inzeraty/"]');
-    const pscText = mapLink ? mapLink.textContent.trim() : '';
-    const cityText = cityLink ? cityLink.textContent.trim() : '';
-    const fullLoc = [pscText, cityText].filter(Boolean).join(' ');
+    const fullLoc = [mapLink ? mapLink.textContent.trim() : '', cityLink ? cityLink.textContent.trim() : ''].filter(Boolean).join(' ');
 
     let viewsText = '';
     let priceText = '';
@@ -588,7 +935,6 @@
 
     const detail = el('div', { class: 'bw-detail' });
 
-    let openLightbox = null;
     if (rawPhotos.length) {
       const slotCount = Math.min(rawPhotos.length, 3);
       const gallery = el('div', { class: 'bw-gallery', 'data-count': String(slotCount) });
@@ -600,29 +946,16 @@
         slotImgs.push(img);
         return el('div', {
           class: 'bw-gallery-slot',
-          onclick: () => openLightbox && openLightbox((curIdx + offset) % rawPhotos.length),
+          onclick: () => lightbox.open(rawPhotos, (curIdx + offset) % rawPhotos.length),
         }, [img]);
       };
 
       gallery.append(makeSlot(0));
-      if (slotCount === 2) {
-        gallery.append(makeSlot(1));
-      } else if (slotCount === 3) {
-        gallery.append(el('div', { class: 'bw-gallery-side' }, [makeSlot(1), makeSlot(2)]));
-      }
+      if (slotCount === 2) gallery.append(makeSlot(1));
+      else if (slotCount === 3) gallery.append(el('div', { class: 'bw-gallery-side' }, [makeSlot(1), makeSlot(2)]));
 
       const counterText = el('span', { text: `1 / ${rawPhotos.length}` });
-      const counter = el('span', { class: 'bw-gal-counter' }, [svg(ICONS.image), counterText]);
-      gallery.append(counter);
-
-      const lbCounter = el('span', { text: `1 / ${rawPhotos.length}` });
-      const lbImg = el('img', { src: rawPhotos[0], alt: titleText });
-      const lbThumbs = el('div', { class: 'bw-lb-thumbs' });
-      const lbThumbEls = rawPhotos.map((src, i) => {
-        const t = el('img', { src, alt: `${i + 1}`, onclick: () => setIdx(i) });
-        lbThumbs.append(t);
-        return t;
-      });
+      gallery.append(el('span', { class: 'bw-gal-counter' }, [svg(ICONS.image), counterText]));
 
       const setIdx = (next) => {
         curIdx = (next + rawPhotos.length) % rawPhotos.length;
@@ -630,66 +963,18 @@
           img.src = rawPhotos[(curIdx + offset) % rawPhotos.length];
         });
         counterText.textContent = `${curIdx + 1} / ${rawPhotos.length}`;
-        lbImg.src = rawPhotos[curIdx];
-        lbCounter.textContent = `${curIdx + 1} / ${rawPhotos.length}`;
-        lbThumbEls.forEach((t, i) => t.classList.toggle('active', i === curIdx));
-      };
-
-      const lb = el('div', { class: 'bw-lightbox', hidden: '' }, [
-        el('div', { class: 'bw-lb-top' }, [
-          lbCounter,
-          el('button', {
-            type: 'button',
-            class: 'bw-lb-close',
-            onclick: () => { lb.hidden = true; },
-          }, [svg(ICONS.close), el('span', { text: 'Zavřít' })]),
-        ]),
-        el('div', { class: 'bw-lb-stage' }, [
-          el('button', { type: 'button', class: 'bw-gal-arrow prev', html: ICONS.chevLeft, onclick: () => setIdx(curIdx - 1) }),
-          lbImg,
-          el('button', { type: 'button', class: 'bw-gal-arrow next', html: ICONS.chevRight, onclick: () => setIdx(curIdx + 1) }),
-        ]),
-        lbThumbs,
-      ]);
-      document.body.append(lb);
-
-      openLightbox = (startIdx) => {
-        setIdx(startIdx);
-        lb.hidden = false;
       };
 
       if (rawPhotos.length > 1) {
         gallery.append(
-          el('button', {
-            type: 'button',
-            class: 'bw-gal-arrow prev',
-            'aria-label': 'Předchozí foto',
-            html: ICONS.chevLeft,
-            onclick: (e) => { e.stopPropagation(); setIdx(curIdx - 1); },
-          }),
-          el('button', {
-            type: 'button',
-            class: 'bw-gal-arrow next',
-            'aria-label': 'Další foto',
-            html: ICONS.chevRight,
-            onclick: (e) => { e.stopPropagation(); setIdx(curIdx + 1); },
-          }),
-          el('button', {
-            type: 'button',
-            class: 'bw-see-all',
-            onclick: (e) => { e.stopPropagation(); openLightbox(curIdx); },
-          }, [svg(ICONS.grid), el('span', { text: `Všechny fotky (${rawPhotos.length})` })])
+          el('button', { type: 'button', class: 'bw-gal-arrow prev', html: ICONS.chevLeft, onclick: (e) => { e.stopPropagation(); setIdx(curIdx - 1); } }),
+          el('button', { type: 'button', class: 'bw-gal-arrow next', html: ICONS.chevRight, onclick: (e) => { e.stopPropagation(); setIdx(curIdx + 1); } }),
+          el('button', { type: 'button', class: 'bw-see-all', onclick: (e) => { e.stopPropagation(); lightbox.open(rawPhotos, curIdx); } }, [
+            svg(ICONS.grid),
+            el('span', { text: `Všechny fotky (${rawPhotos.length})` }),
+          ])
         );
       }
-
-      document.addEventListener('keydown', (e) => {
-        if (lb.hidden) return;
-        if (e.key === 'Escape') lb.hidden = true;
-        else if (e.key === 'ArrowLeft') setIdx(curIdx - 1);
-        else if (e.key === 'ArrowRight') setIdx(curIdx + 1);
-      });
-
-      setIdx(0);
       detail.append(gallery);
     }
 
@@ -743,48 +1028,23 @@
     const moreMenu = el('div', { class: 'bw-dd-menu right up', hidden: '' });
     const addMenuOpt = (label, target) => {
       if (!target) return;
-      moreMenu.append(el('button', {
-        type: 'button',
-        text: label,
-        onclick: () => {
-          closeAllMenus();
-          target.click();
-        },
-      }));
+      moreMenu.append(el('button', { type: 'button', text: label, onclick: () => { closeAllMenus(); target.click(); } }));
     };
     if (ratingNative) addMenuOpt(ratingNative.textContent.trim(), ratingNative);
     if (manageNative) addMenuOpt(manageNative.textContent.trim(), manageNative);
     otherActions.forEach((node) => addMenuOpt(node.textContent.trim(), node));
 
-    const moreBtn = el('button', {
-      type: 'button',
-      class: 'bw-mini-btn',
-      'aria-label': 'Další možnosti',
-      html: ICONS.dots,
-    });
-    wireDropdown(moreBtn, moreMenu);
-
-    const actionStrip = el('div', { class: 'bw-action-strip' }, [
-      el('button', {
-        type: 'button',
-        class: 'bw-mini-btn',
-        onclick: () => favNative && favNative.click(),
-      }, [svg(ICONS.heart), el('span', { text: 'Uložit' })]),
-      el('a', {
-        href: mapLink ? mapLink.href : `https://mapy.cz/zakladni?q=${encodeURIComponent(fullLoc)}`,
-        target: '_blank',
-        rel: 'noopener',
-        class: 'bw-mini-btn',
-      }, [svg(ICONS.map), el('span', { text: 'Mapa' })]),
-      el('button', {
-        type: 'button',
-        class: 'bw-mini-btn',
-        onclick: () => (ratingNative || sellerNameEl)?.click(),
-      }, [svg(ICONS.star), el('span', { text: 'Prodejce' })]),
-      moreBtn,
-      moreMenu,
-    ]);
-    sellerBox.append(actionStrip);
+    const stripItems = [
+      el('button', { type: 'button', class: 'bw-mini-btn', onclick: () => favNative && favNative.click() }, [svg(ICONS.heart), el('span', { text: 'Uložit' })]),
+      el('a', { href: mapLink ? mapLink.href : `https://mapy.cz/zakladni?q=${encodeURIComponent(fullLoc)}`, target: '_blank', rel: 'noopener', class: 'bw-mini-btn' }, [svg(ICONS.map), el('span', { text: 'Mapa' })]),
+      el('button', { type: 'button', class: 'bw-mini-btn', onclick: () => (ratingNative || sellerNameEl)?.click() }, [svg(ICONS.star), el('span', { text: 'Prodejce' })]),
+    ];
+    if (moreMenu.children.length) {
+      const moreBtn = el('button', { type: 'button', class: 'bw-mini-btn', 'aria-label': 'Další možnosti', html: ICONS.dots });
+      wireDropdown(moreBtn, moreMenu);
+      stripItems.push(moreBtn, moreMenu);
+    }
+    sellerBox.append(el('div', { class: `bw-action-strip${moreMenu.children.length ? '' : ' three'}` }, stripItems));
 
     detail.append(el('div', { class: 'bw-detail-split' }, [leftCol, sellerBox]));
 
@@ -833,19 +1093,16 @@
           subsWrap.append(el('a', { href: a.href, text: a.textContent.trim() }));
         });
 
-        const tile = el('div', {
+        grid.append(el('div', {
           class: 'bw-cat-tile',
-          onclick: (e) => {
-            if (e.target.tagName !== 'A') location.href = mainLink.href;
-          },
+          onclick: (e) => { if (e.target.tagName !== 'A') location.href = mainLink.href; },
         }, [
           el('div', { class: 'bw-cat-tile-text' }, [
             el('a', { href: mainLink.href, class: 'bw-cat-tile-name', text: mainLink.textContent.trim() }),
             subsWrap,
           ]),
           img ? el('img', { src: img.getAttribute('src'), alt: '' }) : null,
-        ]);
-        grid.append(tile);
+        ]));
       });
     });
 
@@ -904,7 +1161,7 @@
   };
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
+    if (e.key === '/' && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) {
       const input = document.getElementById('hledat');
       if (input) {
         e.preventDefault();
@@ -918,7 +1175,7 @@
 
   initTheme();
   enhanceHeader();
-  enhanceSearchBar();
+  enhanceCommandIsland();
   enhanceSubcategories();
   if (!enhanceDetailPage()) {
     if (!enhanceListingPage()) {

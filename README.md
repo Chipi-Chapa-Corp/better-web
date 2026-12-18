@@ -8,7 +8,7 @@ Per-website UserCSS & UserScript redesigns packaged for [FireMonkey](https://git
 sites/
   bazos.cz/
     bazos.user.css   # Borderless light/dark styles (@run-at document-start)
-    bazos.user.js    # Full-res photos, adaptive gallery, dropdowns, layout & theme toggles
+    bazos.user.js    # Side-Peek inspector, Floating Command Island, hover photo scrub, seen memory, theme/layout sync
 dist/
   firemonkey-backup.json   # Combined FireMonkey import bundle (all sites)
 build.mjs                  # Regenerates dist/firemonkey-backup.json
