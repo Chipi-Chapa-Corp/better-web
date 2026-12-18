@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name             Better Web — Bazoš.cz (JS)
 // @namespace        https://github.com/Chipi-Chapa-Corp/better-web
-// @version          3.0.0
-// @description      Compact Bazoš.cz with inline header search, micro price spectrum, concave-cutout cards, Side-Peek inspector, hover photo scrub, and Bento homepage
+// @version          3.1.0
+// @description      Compact Bazoš.cz with inline header search, micro price spectrum, concave-cutout cards, click photo arrows, Side-Peek inspector, Bento homepage, and polished utility pages
 // @match            *://*.bazos.cz/*
 // @match            *://bazos.cz/*
 // @run-at           document-end
@@ -12,6 +12,7 @@
 (() => {
   const ICONS = {
     heart: '<svg class="bw-ico" viewBox="0 0 24 24"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>',
+    heartBig: '<svg viewBox="0 0 24 24"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>',
     user: '<svg class="bw-ico" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>',
     plus: '<svg class="bw-ico" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></svg>',
     search: '<svg class="bw-ico bw-ico-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>',
@@ -38,6 +39,7 @@
     sun: '<svg class="bw-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>',
     moon: '<svg class="bw-ico" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>',
     rss: '<svg class="bw-ico bw-ico-sm" viewBox="0 0 24 24"><path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1"/></svg>',
+    check: '<svg class="bw-ico bw-ico-sm" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>',
     laptop: '<svg class="bw-ico bw-ico-sm" viewBox="0 0 24 24"><path d="M20 16V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9m16 0H4m16 0 1.28 2.55a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45L4 16"/></svg>',
     cpu: '<svg class="bw-ico bw-ico-sm" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"/></svg>',
     drive: '<svg class="bw-ico bw-ico-sm" viewBox="0 0 24 24"><line x1="22" x2="2" y1="12" y2="12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><line x1="6" x2="6.01" y1="16" y2="16"/><line x1="10" x2="10.01" y1="16" y2="16"/></svg>',
@@ -73,6 +75,15 @@
     const t = document.createElement('template');
     t.innerHTML = markup;
     return t.content.firstElementChild;
+  };
+
+  const rubrikaIcon = (val) => {
+    if (!val || val === 'www') return svg(ICONS.grid);
+    return el('img', {
+      class: 'bw-rubrika-ico',
+      src: `https://www.bazos.cz/obrazky/${val}.svg`,
+      alt: '',
+    });
   };
 
   const fullResUrl = (thumbUrl) => thumbUrl.replace(/\/img\/(\d+)t\//, '/img/$1/');
@@ -158,6 +169,82 @@
     return window.matchMedia('(prefers-color-scheme: dark)').matches;
   };
 
+  const enhanceOverlayModal = () => {
+    const ov = document.getElementById('overlay');
+    if (!ov) return;
+
+    const closeModal = () => {
+      const nativeClose = ov.querySelector('[onclick*="overlay"]');
+      if (nativeClose && !nativeClose.classList.contains('bw-overlay-close')) {
+        nativeClose.click();
+      } else {
+        ov.style.display = 'none';
+      }
+    };
+
+    ov.addEventListener('click', (e) => {
+      if (e.target === ov) closeModal();
+    });
+
+    const polish = () => {
+      const box = ov.querySelector(':scope > div');
+      if (!box || box.dataset.bwPolished === '1') return;
+      const inp = box.querySelector('input[type="text"], input[type="email"], input:not([type])');
+      const submitBtn = box.querySelector('button:not(.bw-overlay-close), input[type="submit"]');
+      if (!inp || !submitBtn) return;
+
+      box.dataset.bwPolished = '1';
+      const titleNode = box.querySelector('b');
+      const titleText = titleNode ? titleNode.textContent.trim() : 'Upozornění';
+      const rawText = box.textContent
+        .replace(titleText, '')
+        .replace(/\[?x\]?/gi, '')
+        .replace(/E-mail:?/gi, '')
+        .replace(/Vaše telefonní číslo\s*\*?/gi, '')
+        .replace(submitBtn.textContent || submitBtn.value || '', '')
+        .replace(/^\s*[-–]\s*/, '')
+        .replace(/\s*[-–]\s*$/, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+      if (!inp.placeholder) {
+        inp.placeholder = /mail/i.test(inp.name + box.textContent) ? 'vas@email.cz' : '+420 777 123 456';
+      }
+
+      const hiddenNodes = [...box.querySelectorAll('input[type="hidden"], [onclick*="overlay"]')];
+      const nativeForm = box.querySelector('form');
+      const row = el('div', { class: 'bw-ov-row' }, [inp, submitBtn]);
+
+      box.textContent = '';
+      box.append(
+        el('b', { text: titleText }),
+        el('button', {
+          type: 'button',
+          class: 'bw-overlay-close',
+          'aria-label': 'Zavřít',
+          html: ICONS.close,
+          onclick: closeModal,
+        }),
+        rawText ? el('p', { class: 'bw-ov-sub', text: rawText }) : null
+      );
+      if (nativeForm) {
+        nativeForm.textContent = '';
+        nativeForm.append(row);
+        hiddenNodes.forEach((n) => {
+          if (n.tagName === 'INPUT') nativeForm.append(n);
+        });
+        box.append(nativeForm);
+      } else {
+        box.append(row);
+      }
+      const hiddenClose = hiddenNodes.filter((n) => n.tagName !== 'INPUT');
+      if (hiddenClose.length) box.append(el('div', { hidden: '' }, hiddenClose));
+    };
+
+    new MutationObserver(polish).observe(ov, { childList: true, subtree: true });
+    polish();
+  };
+
   const enhanceHeaderAndSearch = () => {
     const header = document.querySelector('.listalogor');
     const logoLink = document.querySelector('.listalogol a');
@@ -224,6 +311,7 @@
 
     const currentOpt = select.options[select.selectedIndex];
     const catName = currentOpt ? currentOpt.textContent.trim() : '';
+    const catVal = currentOpt ? currentOpt.value : 'www';
     searchInput.placeholder = catName && !/všechny/i.test(catName) ? `Hledat v ${catName}…` : 'Hledat na Bazoši…';
 
     if (locInput) {
@@ -250,8 +338,10 @@
     cmd.append(el('div', { class: 'bw-cmd-q' }, [svg(ICONS.search), searchWrap || searchInput]));
 
     select.style.display = 'none';
+    const ddIconSlot = el('span', { style: 'display:inline-flex;align-items:center' }, [rubrikaIcon(catVal)]);
     const ddLabel = el('span', { text: catName || 'Rubrika' });
     const ddTrigger = el('button', { type: 'button', class: 'bw-cmd-pill' }, [
+      ddIconSlot,
       ddLabel,
       svg(ICONS.chevDown),
     ]);
@@ -260,14 +350,15 @@
       ddMenu.append(el('button', {
         type: 'button',
         class: opt.selected ? 'selected' : '',
-        text: opt.textContent,
         onclick: () => {
           select.value = opt.value;
           ddLabel.textContent = opt.textContent;
+          ddIconSlot.textContent = '';
+          ddIconSlot.append(rubrikaIcon(opt.value));
           closeAllMenus();
           form.submit();
         },
-      }));
+      }, [rubrikaIcon(opt.value), el('span', { text: opt.textContent })]));
     });
     wireDropdown(ddTrigger, ddMenu);
     cmd.append(el('div', { class: 'bw-dd-wrap' }, [select, ddTrigger, ddMenu]));
@@ -656,57 +747,71 @@
 
   const sidePeek = createSidePeek();
 
-  const wirePhotoScrub = (photoLink, img, fullFirst) => {
+  const wireCardGallery = (photoLink, img, fullFirst) => {
     if (!/\/img\/1\//.test(fullFirst)) return;
-    const candidates = [
-      fullFirst,
-      fullFirst.replace('/img/1/', '/img/2/'),
-      fullFirst.replace('/img/1/', '/img/3/'),
-    ];
     const verified = [fullFirst];
+    let cur = 0;
     let probed = false;
 
-    const bars = el('div', { class: 'bw-scrub-bars', hidden: '' });
-    photoLink.prepend(bars);
+    const prevBtn = el('button', {
+      type: 'button',
+      class: 'bw-card-arrow prev',
+      'aria-label': 'Předchozí fotka',
+      html: ICONS.chevLeft,
+      hidden: '',
+    });
+    const nextBtn = el('button', {
+      type: 'button',
+      class: 'bw-card-arrow next',
+      'aria-label': 'Další fotka',
+      html: ICONS.chevRight,
+      hidden: '',
+    });
+    const badge = el('span', { class: 'bw-card-count', hidden: '' });
 
-    const syncBars = (activeIdx = 0) => {
-      bars.hidden = verified.length < 2;
-      if (bars.hidden) return;
-      bars.style.gridTemplateColumns = `repeat(${verified.length}, 1fr)`;
-      while (bars.children.length < verified.length) bars.append(el('span'));
-      [...bars.children].forEach((b, i) => b.classList.toggle('on', i === activeIdx));
+    const sync = () => {
+      const multi = verified.length > 1;
+      prevBtn.hidden = !multi;
+      nextBtn.hidden = !multi;
+      badge.hidden = !multi;
+      if (multi) badge.textContent = `${cur + 1}/${verified.length}`;
     };
 
-    const probeExtras = () => {
+    const step = (delta, e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      cur = (cur + delta + verified.length) % verified.length;
+      img.src = verified[cur];
+      sync();
+    };
+
+    prevBtn.addEventListener('click', (e) => step(-1, e));
+    nextBtn.addEventListener('click', (e) => step(1, e));
+    photoLink.append(prevBtn, nextBtn, badge);
+
+    photoLink.addEventListener('mouseenter', () => {
       if (probed) return;
       probed = true;
-      candidates.slice(1).forEach((u) => {
+      [2, 3, 4, 5].forEach((n) => {
+        const u = fullFirst.replace('/img/1/', `/img/${n}/`);
         const test = new Image();
         test.onload = () => {
           if (test.naturalWidth > 40 && !verified.includes(u)) {
             verified.push(u);
-            syncBars(0);
+            verified.sort((a, b) => {
+              const na = parseInt((a.match(/\/img\/(\d+)\//) || [])[1] || '0', 10);
+              const nb = parseInt((b.match(/\/img\/(\d+)\//) || [])[1] || '0', 10);
+              return na - nb;
+            });
+            sync();
           }
         };
         test.src = u;
       });
-    };
-
-    photoLink.addEventListener('mouseenter', probeExtras, { once: true });
-    photoLink.addEventListener('mousemove', (e) => {
-      if (verified.length < 2) return;
-      const r = photoLink.getBoundingClientRect();
-      const idx = Math.floor(Math.max(0, Math.min(0.999, (e.clientX - r.left) / r.width)) * verified.length);
-      if (img.src !== verified[idx]) img.src = verified[idx];
-      syncBars(idx);
-    });
-    photoLink.addEventListener('mouseleave', () => {
-      if (img.src !== fullFirst) img.src = fullFirst;
-      syncBars(0);
-    });
+    }, { once: true });
   };
 
-  const buildCardFromRow = (row, dealThreshold = null) => {
+  const buildCardFromRow = (row) => {
     const titleLink = row.querySelector('.nadpis a, .inzeratynadpis > span a');
     if (!titleLink) return null;
 
@@ -724,7 +829,6 @@
     const priceNum = parsePriceNum(rawPrice);
     const isMutedPrice = !priceNum || /v textu|dohodou|nabídněte|zdarma/i.test(rawPrice);
     const displayPrice = /^v textu$/i.test(rawPrice) ? 'Cena v textu' : rawPrice;
-    const isDeal = Boolean(dealThreshold && priceNum && priceNum <= dealThreshold);
     const city = lokEl ? (lokEl.innerHTML.split(/<br\s*\/?>/i)[0] || '').replace(/<[^>]+>/g, '').trim() : '';
     const shortDate = dateEl ? formatShortDate(dateEl.textContent) : '';
     const excerpt = popisEl ? popisEl.textContent.replace(/\s+/g, ' ').trim() : '';
@@ -739,15 +843,14 @@
         if (hiImg.src !== origSrc) hiImg.src = origSrc;
       }, { once: true });
       photoLink.append(hiImg);
-      wirePhotoScrub(photoLink, hiImg, thumbFull);
+      wireCardGallery(photoLink, hiImg, thumbFull);
     } else {
       photoLink.append(el('div', { class: 'bw-card-noimg', html: ICONS.image }));
     }
 
-    const notchChildren = [];
-    if (isDeal) notchChildren.push(el('span', { class: 'bw-deal-pip', title: 'Pod mediánem stránky' }));
-    notchChildren.push(el('span', { class: `bw-price-val${isMutedPrice ? ' muted' : ''}`, text: displayPrice }));
-    photoLink.append(el('div', { class: 'bw-price-notch' }, notchChildren));
+    photoLink.append(el('div', { class: 'bw-price-notch' }, [
+      el('span', { class: `bw-price-val${isMutedPrice ? ' muted' : ''}`, text: displayPrice }),
+    ]));
 
     const isSeen = seenSet.has(id);
     if (isSeen) photoLink.append(el('span', { class: 'bw-seen-tag', text: 'Viděno' }));
@@ -756,7 +859,6 @@
 
     const titleAnchor = el('a', { href, class: 'bw-card-title', text: titleText });
     card.append(el('div', { class: 'bw-card-body' }, [
-      el('div', { class: `bw-card-price-row${isMutedPrice ? ' muted' : ''}`, text: displayPrice }),
       titleAnchor,
       el('div', { class: 'bw-card-excerpt', text: excerpt }),
       el('div', { class: 'bw-card-foot' }, [
@@ -805,7 +907,7 @@
       });
       card.addEventListener('click', (e) => {
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-        if (e.target.closest('.bw-card-menu-wrap')) return;
+        if (e.target.closest('.bw-card-menu-wrap, .bw-card-arrow')) return;
         e.preventDefault();
         openPeek();
       });
@@ -842,12 +944,16 @@
     const feed = el('div', { class: 'bw-feed', 'data-layout': savedLayout });
     const entries = [];
     rows.forEach((row) => {
-      const entry = buildCardFromRow(row, dealThreshold);
+      const entry = buildCardFromRow(row);
       if (entry) {
         entries.push(entry);
         feed.append(entry.card);
       }
       row.remove();
+    });
+
+    main.querySelectorAll(':scope > .inzeraty, :scope > .container, :scope > #container_two').forEach((n) => {
+      if (!n.textContent.trim()) n.remove();
     });
 
     const toolbar = el('div', { class: 'bw-toolbar' });
@@ -1206,6 +1312,178 @@
     return true;
   };
 
+  const enhanceUtilityPages = () => {
+    const main = document.querySelector('.maincontent');
+    if (!main) return false;
+    const text = main.textContent || '';
+
+    if (/nemá žádné oblíbené/i.test(text) && !main.querySelector('form[name="formovereni"]')) {
+      main.textContent = '';
+      main.append(el('div', { class: 'bw-empty' }, [
+        el('div', { class: 'bw-empty-icon', html: ICONS.heartBig }),
+        el('h1', { text: 'Žádné oblíbené inzeráty' }),
+        el('a', { href: 'https://www.bazos.cz/', class: 'bw-empty-cta' }, [
+          svg(ICONS.search),
+          el('span', { text: 'Procházet inzeráty' }),
+        ]),
+      ]));
+      return true;
+    }
+
+    const mojeForm = main.querySelector('form[name="formm"]');
+    if (mojeForm) {
+      const mailInp = mojeForm.querySelector('input[name="mail"]');
+      const telInp = mojeForm.querySelector('input[name="telefon"]');
+      const submitInp = mojeForm.querySelector('input[type="submit"]');
+      const verifyBox = main.querySelector('.oranzovy');
+
+      const verifiedMatch = text.match(/Ověřený telefon:\s*([+\d\s]+)/i);
+      const delLink = [...main.querySelectorAll('a')].find((a) => /smazat ověření/i.test(a.textContent));
+
+      if (mailInp) mailInp.placeholder = 'E-mail';
+      if (telInp) telInp.placeholder = 'Telefon';
+
+      const statusRight = verifiedMatch
+        ? el('div', { class: 'bw-verified-inline' }, [
+          el('span', { text: 'Ověřený telefon' }),
+          el('strong', { text: verifiedMatch[1].trim() }),
+          delLink ? el('a', { href: delLink.href, class: 'bw-verified-del', text: 'Smazat' }) : null,
+        ])
+        : null;
+
+      mojeForm.textContent = '';
+      mojeForm.append(el('div', { class: 'bw-moje-bar' }, [
+        mailInp ? el('div', { class: 'bw-moje-slot' }, [svg(ICONS.mail), mailInp]) : null,
+        mailInp && telInp ? el('div', { class: 'bw-cmd-sep' }) : null,
+        telInp ? el('div', { class: 'bw-moje-slot' }, [svg(ICONS.phone), telInp]) : null,
+        submitInp,
+      ]));
+
+      const wrap = el('div', { class: 'bw-moje' }, [
+        el('div', { class: 'bw-moje-head' }, [
+          el('h1', { text: 'Moje inzeráty' }),
+          statusRight,
+        ]),
+        mojeForm,
+      ]);
+
+      const preserved = [wrap];
+      if (verifyBox) preserved.push(verifyBox);
+      main.textContent = '';
+      preserved.forEach((n) => main.append(n));
+      return true;
+    }
+
+    const dropzone = main.querySelector('#dropzonea, .dropzone');
+    const boxes = [...main.querySelectorAll('.oranzovy')];
+    if (dropzone && boxes.length >= 2) {
+      const photoBox = boxes.find((b) => b.contains(dropzone));
+      const formBox = boxes.find((b) => b !== photoBox && b.querySelector('select, textarea, input[name="nadpis"]'));
+      const introBox = boxes.find((b) => b !== photoBox && b !== formBox && /vložit inzerát/i.test(b.textContent));
+
+      if (photoBox && formBox) {
+        if (introBox) introBox.style.display = 'none';
+        const form = formBox.querySelector('form') || formBox.closest('form') || formBox;
+        const pick = (sel) => form.querySelector(sel);
+
+        const rubrika = pick('select[name="rubrika"], select[name="rubriky"]');
+        const kategorie = pick('select[name="kategorie"], select[name="category"]');
+        const nadpis = pick('input[name="nadpis"]');
+        const popis = pick('textarea[name="popis"], textarea[name="text"]');
+        const cena = pick('input[name="cena"]');
+        const cenatyp = pick('select[name="cenatyp"]');
+        const psc = pick('input[name="lokalita"], input[name="psc"]');
+        const pscSug = form.querySelector('#vysledekpscinsert, #vysledekpsc');
+        const jmeno = pick('input[name="jmeno"]');
+        const telefon = pick('input[name="telefoni"], input[name="telefon"]');
+        const mail = pick('input[name="maili"], input[name="mail"]');
+        const heslo = pick('input[name="heslobazar"], input[name="heslo"]');
+        const submit = pick('input[type="submit"], button[type="submit"]');
+        const aiBtn = photoBox.querySelector('.aibutton');
+
+        if (nadpis) nadpis.placeholder = 'Název inzerátu';
+        if (popis) popis.placeholder = 'Popište stav, výbavu, způsob předání…';
+        if (cena) cena.placeholder = 'Kč';
+        if (psc) psc.placeholder = 'PSČ nebo obec';
+        if (jmeno) jmeno.placeholder = 'Vaše jméno';
+        if (telefon) telefon.placeholder = '+420 777 123 456';
+        if (mail) mail.placeholder = 'vas@email.cz';
+        if (heslo) heslo.placeholder = 'Heslo pro úpravu / smazání';
+
+        const field = (label, node, extra) => (node ? el('div', { class: 'bw-cfield' }, [el('label', { text: label }), node, extra]) : null);
+
+        const known = new Set([rubrika, kategorie, nadpis, popis, cena, cenatyp, psc, jmeno, telefon, mail, heslo, submit].filter(Boolean));
+        const hiddenInputs = [...form.querySelectorAll('input[type="hidden"]')];
+
+        const detailsCard = el('div', { class: 'bw-compose-card' });
+        if (rubrika || kategorie) {
+          detailsCard.append(el('div', { class: 'bw-compose-row-2' }, [
+            field('Rubrika', rubrika),
+            field('Kategorie', kategorie),
+          ]));
+        }
+        if (nadpis) detailsCard.append(field('Nadpis', nadpis));
+        if (popis) detailsCard.append(field('Popis', popis));
+        if (cena || cenatyp || psc) {
+          detailsCard.append(el('div', { class: 'bw-compose-row-price' }, [
+            field('Cena (Kč)', cena),
+            field('Typ ceny', cenatyp),
+            field('Lokalita', psc, pscSug),
+          ]));
+        }
+
+        const contactCard = (jmeno || telefon || mail || heslo)
+          ? el('div', { class: 'bw-compose-card' }, [
+            el('div', { class: 'bw-compose-row-2' }, [
+              field('Jméno', jmeno),
+              field('Telefon', telefon),
+              field('E-mail', mail),
+              field('Heslo pro správu', heslo),
+            ]),
+          ])
+          : null;
+
+        const extraNodes = [...form.querySelectorAll('input:not([type="hidden"]), select, textarea')].filter((n) => !known.has(n));
+        if (extraNodes.length) {
+          const extraWrap = el('div', { class: 'bw-compose-card' });
+          extraNodes.forEach((n) => extraWrap.append(n));
+          detailsCard.append(extraWrap);
+        }
+
+        const mainCol = el('div', { class: 'bw-compose-main' }, [
+          detailsCard,
+          contactCard,
+          submit ? el('div', { class: 'bw-compose-submit' }, [submit]) : null,
+        ]);
+
+        const sideCol = el('div', { class: 'bw-compose-side' }, [
+          el('div', { class: 'bw-compose-side-head' }, [
+            el('strong', { text: 'Fotky' }),
+            el('span', { text: 'První je hlavní, max 20' }),
+          ]),
+          dropzone,
+          aiBtn,
+        ]);
+
+        form.textContent = '';
+        hiddenInputs.forEach((h) => form.append(h));
+        form.append(mainCol);
+
+        const compose = el('div', { class: 'bw-compose-wrap' }, [
+          el('h1', { text: 'Nový inzerát' }),
+          el('div', { class: 'bw-compose-grid' }, [form, sideCol]),
+        ]);
+
+        main.prepend(compose);
+        if (photoBox !== form) photoBox.style.display = 'none';
+        if (formBox !== form) formBox.style.display = 'none';
+        return true;
+      }
+    }
+
+    return false;
+  };
+
   const enhanceHomePage = () => {
     const rows = [...document.querySelectorAll('.icontblrow')];
     if (!rows.length) return false;
@@ -1315,9 +1593,12 @@
 
   initTheme();
   enhanceHeaderAndSearch();
+  enhanceOverlayModal();
   if (!enhanceDetailPage()) {
     if (!enhanceListingPage()) {
-      enhanceHomePage();
+      if (!enhanceUtilityPages()) {
+        enhanceHomePage();
+      }
     }
   }
   enhanceFooter();
