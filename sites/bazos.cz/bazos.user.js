@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name             Better Web — Bazoš.cz (JS)
 // @namespace        https://github.com/Chipi-Chapa-Corp/better-web
-// @version          1.0.0
+// @version          1.1.0
 // @description      Interactive enhancements, full-res photos, adaptive gallery, dropdowns, and layout/theme toggles for Bazoš.cz
 // @match            *://*.bazos.cz/*
 // @match            *://bazos.cz/*
@@ -73,12 +73,35 @@
 
   const fullResUrl = (thumbUrl) => thumbUrl.replace(/\/img\/(\d+)t\//, '/img/$1/');
 
-  const closeAllMenus = () => {
+  const clearSuggestions = (target) => {
+    const q = document.getElementById('vysledek');
+    const psc = document.getElementById('vysledekpsc');
+    if (q && (!target || (!q.contains(target) && target.id !== 'hledat'))) {
+      q.innerHTML = '';
+    }
+    if (psc && (!target || (!psc.contains(target) && target.id !== 'hlokalita'))) {
+      psc.innerHTML = '';
+    }
+  };
+
+  const closeAllMenus = (e) => {
     document.querySelectorAll('.bw-dd-menu').forEach((m) => { m.hidden = true; });
     document.querySelectorAll('[aria-expanded="true"]').forEach((b) => b.setAttribute('aria-expanded', 'false'));
+    clearSuggestions(e ? e.target : null);
   };
 
   document.addEventListener('click', closeAllMenus);
+
+  document.addEventListener('click', (e) => {
+    const psc = document.getElementById('vysledekpsc');
+    if (psc && psc.contains(e.target)) {
+      setTimeout(() => { psc.innerHTML = ''; }, 0);
+    }
+    const q = document.getElementById('vysledek');
+    if (q && q.contains(e.target)) {
+      setTimeout(() => { q.innerHTML = ''; }, 0);
+    }
+  });
 
   const wireDropdown = (trigger, menu) => {
     trigger.setAttribute('aria-expanded', 'false');
@@ -172,7 +195,21 @@
     if (!searchInput || !select) return;
 
     searchInput.placeholder = 'Hledat…';
-    if (locInput) locInput.placeholder = 'Lokalita';
+    if (locInput) {
+      locInput.placeholder = 'Lokalita';
+      locInput.addEventListener('blur', () => {
+        setTimeout(() => {
+          const psc = document.getElementById('vysledekpsc');
+          if (psc && document.activeElement !== locInput) psc.innerHTML = '';
+        }, 180);
+      });
+    }
+    searchInput.addEventListener('blur', () => {
+      setTimeout(() => {
+        const q = document.getElementById('vysledek');
+        if (q && document.activeElement !== searchInput) q.innerHTML = '';
+      }, 180);
+    });
     if (minInput) minInput.placeholder = 'Od Kč';
     if (maxInput) maxInput.placeholder = 'Do Kč';
 
@@ -862,6 +899,7 @@
       }
     } else if (e.key === 'Escape') {
       closeAllMenus();
+      clearSuggestions();
     }
   });
 
